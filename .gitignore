@@ -1,0 +1,27 @@
+# Local game files and build output
+backup/
+build/
+build_game/
+extracted_game/
+dist/
+*.pck
+*.kdp
+*.so
+
+# Godot local import cache
+.godot/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Local-only agent notes
+AGENTS.md
+PLAN.md
+
+# OS / editor scratch
+.DS_Store
+*.swp
+*.tmp
+*.pid
