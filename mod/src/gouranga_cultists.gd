@@ -1,7 +1,8 @@
 extends RefCounted
 ## Gouranga cultist processions: single-file lines of cultists that march along the
 ## sidewalk graph.  Running over every member of one procession with a vehicle
-## awards the GTA-style "Gouranga!" bonus.
+## awards the GTA-style "Gouranga!" bonus.  XP for the bonus is opt-in via
+## user://gouranga_cultists.cfg (grant_xp = true) and off by default.
 
 const Body := preload("res://src/person_body.gd")
 const Audio := preload("res://src/audio.gd")
@@ -12,6 +13,7 @@ const ST_DOWN := 7
 const ST_DEAD := 8
 
 const GOURANGA_XP := 250.0
+const CONFIG_PATH := "user://gouranga_cultists.cfg"
 const RUNOVER_KINDS := ["dozer", "car", "runover", "endo"]
 
 const SPAWN_MIN := 50.0
@@ -51,9 +53,62 @@ var rng := RandomNumberGenerator.new()
 var _procs: Array = []
 var _next_proc_id := 0
 var _spawn_t := FIRST_SPAWN
+static var _config_loaded := false
+static var _config_grant_xp := false
+
+
+static func config_path() -> String:
+	var override := OS.get_environment("KD_GOURANGA_CONFIG")
+	if override != "":
+		return override
+	return CONFIG_PATH
+
+
+static func reload_config() -> void:
+	_config_loaded = false
+	_config_grant_xp = false
+
+
+static func ensure_config() -> bool:
+	return grant_xp()
+
+
+static func grant_xp() -> bool:
+	if not _config_loaded:
+		_load_config()
+	return _config_grant_xp
+
+
+static func _load_config() -> void:
+	_config_loaded = true
+	_config_grant_xp = false
+	var path := config_path()
+	if not FileAccess.file_exists(path):
+		_write_default_config(path)
+		return
+	var cfg := ConfigFile.new()
+	if cfg.load(path) != OK:
+		push_warning("[gouranga_cultists] could not read %s; XP stays disabled" % path)
+		return
+	_config_grant_xp = bool(cfg.get_value("options", "grant_xp", false))
+
+
+static func _write_default_config(path: String) -> void:
+	var global := ProjectSettings.globalize_path(path)
+	var folder := global.get_base_dir()
+	if folder != "" and not DirAccess.dir_exists_absolute(folder):
+		DirAccess.make_dir_recursive_absolute(folder)
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		push_warning("[gouranga_cultists] could not create %s; XP stays disabled" % path)
+		return
+	f.store_string("; Killdozer Simulator - Gouranga Cultists options\n; Set grant_xp = true to award bonus XP for flattening an entire procession.\n[options]\n\ngrant_xp = false\n")
+	f.close()
+	print("[gouranga_cultists] created default config at %s (grant_xp = false)" % global)
 
 
 func _init(owner_people = null) -> void:
+	grant_xp()
 	people = owner_people
 	rng.randomize()
 
@@ -123,19 +178,24 @@ func _award(proc: Procession, pos: Vector2) -> void:
 	var at := pos
 	if not at.is_finite():
 		at = proc.last_pos
-	RunStats.event("gouranga", at, 1.0, GOURANGA_XP)
+	var xp := GOURANGA_XP if grant_xp() else 0.0
+	RunStats.event("gouranga", at, 1.0, xp)
 	Audio.play("gouranga", at, 1.0)
 	var game = _game()
 	if game != null:
 		var hud = game.get("hud")
 		if hud != null and is_instance_valid(hud):
 			if hud.has_method("gouranga"):
-				hud.call("gouranga", "GOURANGA!", "ENTIRE PROCESSION FLATTENED  +%d XP" % int(GOURANGA_XP), 3.8)
+				var sub := "ENTIRE PROCESSION FLATTENED"
+				if xp > 0.0:
+					sub += "  +%d XP" % int(xp)
+				hud.call("gouranga", "GOURANGA!", sub, 3.8)
 			if hud.has_method("alert"):
 				hud.call("alert", "gouranga", "GOURANGA!", "good", 5.0)
 			if hud.has_method("popup"):
 				hud.call("popup", at, "GOURANGA!", Color(1.0, 0.78, 0.12), 26)
-	print("[gouranga_cultists] GOURANGA! %d-member procession flattened (+%d XP)" % [proc.total, int(GOURANGA_XP)])
+	var xp_trace := " (+%d XP)" % int(xp) if xp > 0.0 else ""
+	print("[gouranga_cultists] GOURANGA! %d-member procession flattened%s" % [proc.total, xp_trace])
 
 
 func _drop_proc(proc: Procession, release_alive: bool) -> void:

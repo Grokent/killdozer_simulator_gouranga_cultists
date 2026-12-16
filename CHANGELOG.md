@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0
+
+- Added an opt-in mod config file (`gouranga_cultists.cfg` in the game user data
+  directory). `grant_xp = false` is the default: flattening a procession still
+  shows the GOURANGA banner, alert, world popup and achievement but awards no XP
+  unless `grant_xp = true` is set.
+- Added Windows 11 x64 build/install support, including Windows Steam path defaults
+  and the modloader `run.bat` Steam launch option.
+
 ## 1.2.0
 
 - Migrated Gouranga Cultists packaging to the generic multi-mod

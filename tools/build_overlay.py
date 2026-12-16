@@ -3,8 +3,8 @@
 
 The overlay is built entirely from the pristine original PCK and the patched
 build_game/ source tree. It contains only encrypted blobs for modified/new
-files, a rebuilt encrypted directory, and a 100-byte header prefix. The native
-preload loader combines it with the user's original PCK at launch time.
+files, a rebuilt encrypted directory, and a 100-byte header prefix. The modloader
+combines it with the user's original PCK at launch time.
 """
 from __future__ import annotations
 
@@ -20,10 +20,32 @@ if HERE not in sys.path:
 import pck_crypto as pp  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
-GAME_DIR = os.environ.get(
-    "KILLDOZER_GAME_DIR",
-    os.path.expanduser("~/.local/share/Steam/steamapps/common/KILLDOZER SIMULATOR"),
-)
+
+
+def _default_game_dir() -> str:
+    env = os.environ.get("KILLDOZER_GAME_DIR")
+    if env:
+        return os.path.expanduser(env)
+    if os.name == "nt":
+        candidates = []
+        for key in ("ProgramFiles(x86)", "ProgramFiles"):
+            base = os.environ.get(key)
+            if base:
+                candidates.append(
+                    os.path.join(base, "Steam", "steamapps", "common", "KILLDOZER SIMULATOR")
+                )
+        for cand in candidates:
+            if os.path.isdir(cand):
+                return cand
+        if candidates:
+            return candidates[0]
+        return os.path.join(
+            "C:\\Program Files (x86)", "Steam", "steamapps", "common", "KILLDOZER SIMULATOR"
+        )
+    return os.path.expanduser("~/.local/share/Steam/steamapps/common/KILLDOZER SIMULATOR")
+
+
+GAME_DIR = _default_game_dir()
 STEAM_PCK = os.path.join(GAME_DIR, "killdozer_simulator.pck")
 BACKUP_PCK = os.path.join(ROOT, "backup", "killdozer_simulator.pck.orig")
 ORIG_PCK = BACKUP_PCK if os.path.exists(BACKUP_PCK) else STEAM_PCK

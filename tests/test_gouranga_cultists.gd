@@ -26,6 +26,7 @@ class FakeHud:
 		calls.append(["popup", pos, text])
 
 var fails := 0
+var _cfg_path := ""
 
 
 func check(cond: bool, msg: String) -> void:
@@ -38,6 +39,10 @@ func check(cond: bool, msg: String) -> void:
 
 
 func _ready() -> void:
+	_cfg_path = ProjectSettings.globalize_path("user://test_gouranga_cultists.cfg")
+	DirAccess.remove_absolute(_cfg_path)
+	OS.set_environment("KD_GOURANGA_CONFIG", "user://test_gouranga_cultists.cfg")
+	GourangaCultists.reload_config()
 	test_look_and_art()
 	test_manifest()
 	test_casualties_screen()
@@ -61,12 +66,24 @@ func _ready() -> void:
 	fp._cultists = hk
 	hk.rng.seed = 424242
 	test_procession(hk, fp, dozer)
+	test_config_default()
 	test_gouranga_award(hk, fp, hud)
+	test_gouranga_award_enabled(hk, fp, hud)
 	test_mixed_death_no_award(hk, fp)
 	test_broken_procession(hk, fp)
 	test_spawn_timer(hk, fp)
+	if FileAccess.file_exists(_cfg_path):
+		DirAccess.remove_absolute(_cfg_path)
+	OS.set_environment("KD_GOURANGA_CONFIG", "")
 	print("TEST RESULT: %s (%d failures)" % ["PASS" if fails == 0 else "FAIL", fails])
 	get_tree().quit(0 if fails == 0 else 1)
+
+
+func test_config_default() -> void:
+	check(not GourangaCultists.grant_xp(), "grant_xp defaults to false")
+	check(FileAccess.file_exists(_cfg_path), "default gouranga config is created")
+	var text := FileAccess.get_file_as_string(_cfg_path)
+	check(text.contains("[options]") and text.contains("grant_xp = false"), "default config documents options disabled")
 
 
 func setup_run_stats() -> void:
@@ -256,6 +273,7 @@ func test_gouranga_award(hk, fp, hud) -> void:
 	check(hk._procs.size() == 1, "procession still active before award test")
 	if hk._procs.is_empty():
 		return
+	hud.calls.clear()
 	var proc = hk._procs[0]
 	var n: int = proc.total
 	var xp0: float = RunStats.xp_total
@@ -273,8 +291,8 @@ func test_gouranga_award(hk, fp, hud) -> void:
 	check(proc.rewarded, "Gouranga awarded when whole procession is run over")
 	check(RunStats.n("gouranga") == counts0 + 1.0, "RunStats event 'gouranga' incremented")
 	check(RunStats.n("monks_enlightened") == monks0 + float(n), "every flattened cultist increments 'monks_enlightened' (%d)" % n)
-	check(absf((RunStats.xp_total - xp0) - 250.0) < 0.01, "Gouranga grants +250 XP (got %.1f)" % (RunStats.xp_total - xp0))
-	check(RunStats.points > pts0 + 249.0, "Gouranga increases run points/score")
+	check(absf(RunStats.xp_total - xp0) < 0.01, "default disabled Gouranga grants no XP (got %.1f)" % (RunStats.xp_total - xp0))
+	check(absf(RunStats.points - pts0) < 0.01, "default disabled Gouranga adds no points")
 	check(hk._procs.is_empty(), "completed procession removed from active list")
 	check(fp.released == 0, "dead cultists are left in the world (not released)")
 	var got_banner := false
@@ -284,14 +302,58 @@ func test_gouranga_award(hk, fp, hud) -> void:
 	for c in hud.calls:
 		if c[0] == "gouranga" and c[1] == "GOURANGA!":
 			got_banner = true
-			if String(c[2]).contains("+250 XP"):
+			if String(c[2]).contains("ENTIRE PROCESSION FLATTENED") and not String(c[2]).contains("XP"):
 				got_sub = true
 		if c[0] == "alert" and c[1] == "gouranga" and c[2] == "GOURANGA!":
 			got_alert = true
 		if c[0] == "popup" and c[2] == "GOURANGA!":
 			got_popup = true
-	check(got_banner and got_alert and got_popup, "Gouranga triggers HUD banner, alert and world popup")
-	check(got_sub, "Gouranga banner subtitle shows +250 XP")
+	check(got_banner and got_alert and got_popup, "disabled Gouranga still triggers HUD banner, alert and world popup")
+	check(got_sub, "disabled Gouranga banner subtitle omits XP")
+
+
+func test_gouranga_award_enabled(hk, fp, hud) -> void:
+	var proc = _spawn(hk, fp)
+	if proc == null:
+		return
+	var f := FileAccess.open(_cfg_path, FileAccess.WRITE)
+	if f == null:
+		check(false, "could not write test config")
+		return
+	f.store_string("[options]\n\ngrant_xp = true\n")
+	f.close()
+	GourangaCultists.reload_config()
+	check(GourangaCultists.grant_xp(), "grant_xp = true enables Gouranga XP")
+	hud.calls.clear()
+	var n: int = proc.total
+	var xp0: float = RunStats.xp_total
+	var pts0: float = RunStats.points
+	var counts0: float = RunStats.n("gouranga")
+	var monks0: float = RunStats.n("monks_enlightened")
+	var kinds := ["dozer", "car", "runover", "endo"]
+	for i in n:
+		fp.kill(proc.members[i], String(kinds[i % kinds.size()]))
+	check(proc.rewarded, "Gouranga awarded with XP enabled")
+	check(RunStats.n("gouranga") == counts0 + 1.0, "RunStats event 'gouranga' incremented with XP enabled")
+	check(RunStats.n("monks_enlightened") == monks0 + float(n), "cultist deaths still increment 'monks_enlightened'")
+	check(absf((RunStats.xp_total - xp0) - 250.0) < 0.01, "enabled Gouranga grants +250 XP (got %.1f)" % (RunStats.xp_total - xp0))
+	check(RunStats.points > pts0 + 249.0, "enabled Gouranga increases run points/score")
+	check(hk._procs.is_empty(), "enabled procession removed from active list")
+	var got_banner := false
+	var got_sub := false
+	var got_alert := false
+	var got_popup := false
+	for c in hud.calls:
+		if c[0] == "gouranga" and c[1] == "GOURANGA!":
+			got_banner = true
+			if String(c[2]) == "ENTIRE PROCESSION FLATTENED  +250 XP":
+				got_sub = true
+		if c[0] == "alert" and c[1] == "gouranga" and c[2] == "GOURANGA!":
+			got_alert = true
+		if c[0] == "popup" and c[2] == "GOURANGA!":
+			got_popup = true
+	check(got_banner and got_alert and got_popup, "enabled Gouranga triggers HUD banner, alert and world popup")
+	check(got_sub, "enabled Gouranga banner subtitle shows +250 XP")
 
 
 func test_mixed_death_no_award(hk, fp) -> void:

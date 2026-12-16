@@ -11,10 +11,30 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import pck_crypto as pc  # noqa: E402
 
-GAME_DIR = os.environ.get(
-    "KILLDOZER_GAME_DIR",
-    os.path.expanduser("~/.local/share/Steam/steamapps/common/KILLDOZER SIMULATOR"),
-)
+def _default_game_dir() -> str:
+    env = os.environ.get("KILLDOZER_GAME_DIR")
+    if env:
+        return os.path.expanduser(env)
+    if os.name == "nt":
+        candidates = []
+        for key in ("ProgramFiles(x86)", "ProgramFiles"):
+            base = os.environ.get(key)
+            if base:
+                candidates.append(
+                    os.path.join(base, "Steam", "steamapps", "common", "KILLDOZER SIMULATOR")
+                )
+        for cand in candidates:
+            if os.path.isdir(cand):
+                return cand
+        if candidates:
+            return candidates[0]
+        return os.path.join(
+            "C:\\Program Files (x86)", "Steam", "steamapps", "common", "KILLDOZER SIMULATOR"
+        )
+    return os.path.expanduser("~/.local/share/Steam/steamapps/common/KILLDOZER SIMULATOR")
+
+
+GAME_DIR = _default_game_dir()
 PCK_PATH = os.path.join(GAME_DIR, "killdozer_simulator.pck")
 DEFAULT_OUT = os.path.join(os.path.dirname(HERE), "extracted_game")
 
