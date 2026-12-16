@@ -39,75 +39,106 @@ files are redistributed here.
 
 ## How it works
 
-The installed game's PCK is **not modified**. The distribution contains a small
-encrypted `overlay.kdp` plus an `LD_PRELOAD` shim (`libkdmod_preload.so`) and
-launcher (`run.sh`). On launch, the shim intercepts the game's `fopen64`/`open*`
-calls for `killdozer_simulator.pck` and redirects them to a merged PCK built once
-in the user cache from the user's own original PCK plus the overlay. The loader
-verifies the original PCK size and CRC32 and falls back to an unmodified launch if
-the game build does not match.
+The installed game's PCK is **not modified**. `tools/build_gouranga.py` builds a
+small encrypted delta overlay, `dist/gouranga-cultists.kdp`, from the user's pristine
+`killdozer_simulator.pck` and a patched build tree. Install the overlay into the
+generic multi-mod loader,
+[killdozer_simulator_modloader](https://github.com/Grokent/killdozer_simulator_modloader).
+Its `LD_PRELOAD` shim combines the overlay with the user's own original PCK in the
+cache at launch time, verifies the original PCK size and CRC32, and falls back to
+an unmodified launch if the game build does not match.
 
-The overlay contains only the 8 modified files (scripts and the sound manifest) and
-4 new mod files (three synthesized OGG sounds and the procession manager script);
-it does not contain the full game PCK or unmodified game assets.
+The overlay contains only the 8 modified files (patched scripts and
+`assets/sounds/sounds.json`) and 4 new mod files (`src/gouranga_cultists.gd` and the
+three synthesized OGG clips); it does not contain the full game PCK or unmodified
+game assets.
+
+### Dependency
+
+This mod requires the separate generic
+[Killdozer Simulator Modloader](https://github.com/Grokent/killdozer_simulator_modloader)
+repository (MIT licensed) to install and launch the `.kdp` overlay. The modloader is
+not bundled here; build its `libkdmod_preload.so` and install the overlay into its
+`mods/` directory.
 
 ### Requirements and limitations
 
 - Linux x86_64.
+- The generic [Killdozer modloader](https://github.com/Grokent/killdozer_simulator_modloader)
+  for installing and launching the `.kdp` overlay.
 - Built for KILLDOZER SIMULATOR v1.0.54 (original `killdozer_simulator.pck`:
   117,550,768 bytes, MD5 `78ff335314dc93cb00323ec8cfc25a25`). If the game updates,
   the loader detects the changed PCK and launches the game unmodified; rebuild the
   overlay against the new PCK to update the mod.
+- Python 3 with the `cryptography` package to build the overlay from source.
 - Not compatible with Steam Workshop: the game's Workshop integration only shares
   sandbox towns and buildings (`map.json`/`building.json`) and has no code or mod
   loader.
 
 ## Install / run
 
-Build the sideload package from source (see below), then either run it directly:
+Build the overlay from source, install it into the modloader's `mods/` directory,
+and launch the game through the modloader:
 
 ```bash
-dist/gouranga-cultists-mod/run.sh
+python3 tools/build_gouranga.py
+python3 /path/to/killdozer_simulator_modloader/kdmod.py \
+  --root /path/to/killdozer_simulator_modloader install dist/gouranga-cultists.kdp
+/path/to/killdozer_simulator_modloader/run.sh
 ```
 
-or launch it through Steam so the Steam overlay and playtime still work. In Steam,
-open **KILLDOZER SIMULATOR → Properties → General → Launch Options** and enter the
-absolute path to `run.sh` followed by `%command%`:
+For Steam, add the modloader's launcher to the launch options so the Steam overlay
+and playtime still work. In Steam, open **KILLDOZER SIMULATOR → Properties →
+General → Launch Options** and enter the absolute path to the modloader's `run.sh`
+followed by `%command%`:
 
 ```text
-"/path/to/gouranga-cultists-mod/run.sh" %command%
+"/path/to/killdozer_simulator_modloader/run.sh" %command%
 ```
 
-The first launch creates a merged PCK (~118 MB) at
-`~/.cache/killdozer-gouranga-cultists/merged-*.pck`; later launches reuse it.
-Optional environment variables: `KILLDOZER_GAME_DIR`, `KILLDOZER_BIN`,
-`KD_MOD_CACHE_DIR`, `KD_MOD_DEBUG=1`.
-
-To uninstall, remove the Steam launch option and delete the package folder (and
-optionally `~/.cache/killdozer-gouranga-cultists/`).
+The modloader composes enabled mods and builds a merged PCK (~118 MB) in
+`~/.cache/killdozer-mods/` on first launch; later launches reuse the cache. Other
+`.kdp` mods placed in the modloader's `mods/` directory can be loaded at the same
+time. See the
+[modloader README](https://github.com/Grokent/killdozer_simulator_modloader)
+for mod selection, ordering, and environment variables.
 
 ## Building from source
 
-Requires Python 3 with `cryptography` and `numpy`, `ffmpeg`, `gcc`, and a local
-copy of KILLDOZER SIMULATOR v1.0.54. The build assumes the Steam install path by
-default; set `KILLDOZER_GAME_DIR` if the game lives elsewhere.
+Requires Python 3 with `cryptography` and a local copy of KILLDOZER SIMULATOR
+v1.0.54. The build assumes the Steam install path by default; set
+`KILLDOZER_GAME_DIR` or pass `--orig` if the game lives elsewhere. If
+`backup/killdozer_simulator.pck.orig` exists, it is used as the pristine PCK.
 
 ```bash
-python3 tools/extract_pck.py      # creates extracted_game/ from the installed PCK
-python3 mod/tools/make_sounds.py  # synthesizes mod/assets/sounds/*.ogg
-python3 tools/apply_mod.py        # creates patched build_game/
-python3 tools/build_package.py    # creates dist/gouranga-cultists-mod/ and tarball
+python3 tools/build_gouranga.py
 ```
 
-The package builder writes `dist/gouranga-cultists-mod/` and
-`dist/gouranga-cultists-mod-linux-x86_64.tar.gz`.
-
-The earlier full-PCK workflow is also available for local development:
+The builder extracts the pristine game to `extracted_game/` if needed, applies the
+Gouranga Cultists patches to create `build_game/`, and writes
+`dist/gouranga-cultists.kdp`. Intermediate directories are gitignored. Optional
+flags:
 
 ```bash
-python3 tools/pack_pck.py  # writes dist/killdozer_simulator.pck
-./install.sh               # replaces the installed PCK after backing up the original
-./uninstall.sh             # restores the original PCK from backup/
+python3 tools/build_gouranga.py --out dist/gouranga-cultists.kdp
+python3 tools/build_gouranga.py --orig /path/to/killdozer_simulator.pck
+python3 tools/build_gouranga.py --skip-extract --skip-apply
+```
+
+The three OGG sounds are committed under `mod/assets/sounds/`. To regenerate them
+from source (requires `numpy` and `ffmpeg`), run:
+
+```bash
+python3 mod/tools/make_sounds.py
+```
+
+The individual build steps are also available for development:
+
+```bash
+python3 tools/extract_pck.py            # creates extracted_game/ from the installed PCK
+python3 tools/apply_mod.py              # creates patched build_game/
+python3 tools/build_overlay.py /path/to/out.kdp /path/to/orig.pck \
+  build_game                            # builds and verifies an overlay from a build tree
 ```
 
 ## Tests
@@ -117,6 +148,7 @@ tracking, Gouranga award rules, HUD hooks, casualty counting, and recovery paths
 using headless Godot 4.7.2 with fake people/network fixtures:
 
 ```bash
+rm -rf /tmp/kd_test_game
 cp -a build_game /tmp/kd_test_game
 cp -a tests /tmp/kd_test_game/tests
 godot --headless --path /tmp/kd_test_game --audio-driver Dummy \
@@ -127,24 +159,25 @@ godot --headless --path /tmp/kd_test_game --audio-driver Dummy \
 
 - `mod/src/gouranga_cultists.gd` — procession manager, movement, Gouranga
   detection/reward.
-- `mod/loader/kdmod_preload.c` — Linux `LD_PRELOAD` sideload shim.
-- `mod/launcher/run.sh`, `PACKAGE_README.md` — launcher and package readme.
-- `thunderstore/icon.png`, `docs/images/gouranga-cultists-banner.webp`,
-  `docs/images/gouranga-cultists-cover.png` — Thunderstore icon and banner/cover
-  artwork.
+- `mod/assets/sounds/cultist_chant.ogg`, `kartal.ogg`, `gouranga.ogg` — synthesized
+  chant, hand-cymbal clashes, and fanfare stinger.
 - `mod/tools/make_sounds.py` — synthesizes the three OGG Vorbis sounds into
-  `mod/assets/sounds/` (`cultist_chant.ogg`, `kartal.ogg`, `gouranga.ogg`).
+  `mod/assets/sounds/`.
+- `tools/build_gouranga.py` — one-command extract/patch/build entrypoint that
+  validates the expected overlay delta.
 - `tools/apply_mod.py` — rebuilds `build_game/` from pristine `extracted_game/`
   and applies source patches (people, person_body, audio, run_stats, hud,
   achievements, game_over, sounds manifest).
-- `tools/build_overlay.py` — builds `overlay.kdp` from the original PCK and
-  `build_game/`, and verifies every merged entry.
-- `tools/build_package.py` — builds `overlay.kdp`, compiles the preload shim,
-  assembles `dist/gouranga-cultists-mod/` and the tarball.
-- `tools/pack_pck.py` — legacy full-PCK packer, verifies every entry after writing.
+- `tools/build_overlay.py` — builds the encrypted `.kdp` overlay and verifies every
+  merged entry.
 - `tools/extract_pck.py` — pristine PCK extractor.
+- `tools/pck_crypto.py` — AES-256-CFB/FAE PCK helpers.
+- `docs/images/gouranga-cultists-banner.webp`,
+  `docs/images/gouranga-cultists-cover.png`, `thunderstore/icon.png` — banner,
+  cover, and icon artwork.
 - `tests/` — headless GDScript unit tests using fake people/network fixtures.
-- `install.sh` / `uninstall.sh` — legacy full-PCK backup/install/restore scripts.
+- `CHANGELOG.md`, `THIRD_PARTY_NOTICES.md`, `LICENSE` — release history,
+  third-party notices, and MIT license.
 
 ## License and credits
 
@@ -153,5 +186,8 @@ are original assets released under CC0 1.0. KILLDOZER SIMULATOR and all related
 content belong to their respective owners. This is an unofficial, fan-made,
 AI-generated mod with no affiliation with or endorsement from the game's
 developers.
+
+Runtime mod loading is provided separately by the MIT-licensed
+[Killdozer Simulator Modloader](https://github.com/Grokent/killdozer_simulator_modloader).
 
 Repository: <https://github.com/Grokent/killdozer_simulator_gouranga_cultists>

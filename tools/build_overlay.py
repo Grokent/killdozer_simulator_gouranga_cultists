@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the small overlay file (overlay.kdp) for the sideload mod package.
+"""Build the small overlay file (gouranga-cultists.kdp) for the modloader.
 
 The overlay is built entirely from the pristine original PCK and the patched
 build_game/ source tree. It contains only encrypted blobs for modified/new
@@ -17,7 +17,7 @@ import zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-import pack_pck as pp  # noqa: E402
+import pck_crypto as pp  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
 GAME_DIR = os.environ.get(
@@ -55,7 +55,7 @@ def build_overlay(orig_pck: str = ORIG_PCK, build_dir: str = BUILD_DIR, out_path
             build_files["res://" + rel] = fp
     missing = [e[0] for e in orig_entries if e[0] not in build_files]
     if missing:
-        raise SystemExit(f"[overlay] build_game is missing {len(missing)} original file(s), e.g. {missing[:3]}")
+        raise SystemExit(f"[overlay] build tree is missing {len(missing)} original file(s), e.g. {missing[:3]}")
 
     orig_size = len(orig)
     append_offset = orig_size - file_base
@@ -114,8 +114,8 @@ def build_overlay(orig_pck: str = ORIG_PCK, build_dir: str = BUILD_DIR, out_path
     )
     out_data = header + bytes(prefix) + bytes(dir_blob) + bytes(tail)
     if out_path is None:
-        out_path = os.path.join(ROOT, "dist", "gouranga-cultists-mod", "overlay.kdp")
-    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+        out_path = os.path.join(ROOT, "dist", "gouranga-cultists.kdp")
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, "wb") as f:
         f.write(out_data)
 

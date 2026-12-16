@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0
+
+- Migrated Gouranga Cultists packaging to the generic multi-mod
+  [Killdozer Simulator Modloader](https://github.com/Grokent/killdozer_simulator_modloader)
+  dependency. The repository now builds only the encrypted delta overlay
+  `dist/gouranga-cultists.kdp` via `tools/build_gouranga.py`.
+- Added `tools/pck_crypto.py` and reused the clean PCK extraction/overlay helpers;
+  removed the old embedded `LD_PRELOAD` loader, standalone launcher/package README,
+  legacy full-PCK packer and install/uninstall scripts.
+- Kept the Gouranga source and headless tests unchanged; verified the overlay
+  composes with the generic modloader and with the Crotch Shot overlay.
+
 ## 1.1.0
 
 - Relaxed the Gouranga cultist procession spawn interval to 50–180 s (first spawn

@@ -3,7 +3,7 @@
 
 Copies extracted_game/ -> build_game/, applies script patches, installs mod
 sources/sounds and updates the sound manifest.  The result in build_game/ is a
-complete runnable Godot project (and the input for tools/pack_pck.py).
+complete runnable Godot project and the input for tools/build_gouranga.py.
 """
 from __future__ import annotations
 
@@ -463,7 +463,7 @@ def main() -> None:
     with open(manifest_path, "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=1)
         f.write("\n")
-    print(f"Mod applied to {BUILD}")
+    print(f"Gouranga Cultists mod applied to {BUILD}")
 
 
 if __name__ == "__main__":
