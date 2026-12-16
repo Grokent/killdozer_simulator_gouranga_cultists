@@ -14,9 +14,9 @@ const ST_DEAD := 8
 const GOURANGA_XP := 250.0
 const RUNOVER_KINDS := ["dozer", "car", "runover", "endo"]
 
-const SPAWN_MIN := 26.0
-const SPAWN_MAX := 42.0
-const FIRST_SPAWN := 10.0
+const SPAWN_MIN := 50.0
+const SPAWN_MAX := 180.0
+const FIRST_SPAWN := 8.0
 const MAX_ACTIVE := 2
 const MAX_AGE := 130.0
 const MAX_EXTENDS := 7

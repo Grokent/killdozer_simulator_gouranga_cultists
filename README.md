@@ -1,3 +1,5 @@
+![Gouranga Cultists banner](docs/images/gouranga-cultists-banner.webp)
+
 # Gouranga Cultists
 
 A Godot-native sideload mod for **KILLDOZER SIMULATOR** that adds GTA-style Gouranga
@@ -15,7 +17,7 @@ files are redistributed here.
 ## What it adds
 
 - **Processions**: 6–9 Gouranga cultists spawn on the real sidewalk graph 380–980 px
-  from the dozer (first after ~10 s, then every 26–42 s; at most 2 active). They walk
+  from the dozer (first after ~8 s, then every 50–180 s; at most 2 active). They walk
   nose-to-tail in a single-file line at ~11 px/s, round corners together, extend
   their route when they near the end, and despawn if they wander >1380 px away or
   after 130 s.
@@ -127,6 +129,9 @@ godot --headless --path /tmp/kd_test_game --audio-driver Dummy \
   detection/reward.
 - `mod/loader/kdmod_preload.c` — Linux `LD_PRELOAD` sideload shim.
 - `mod/launcher/run.sh`, `PACKAGE_README.md` — launcher and package readme.
+- `thunderstore/icon.png`, `docs/images/gouranga-cultists-banner.webp`,
+  `docs/images/gouranga-cultists-cover.png` — Thunderstore icon and banner/cover
+  artwork.
 - `mod/tools/make_sounds.py` — synthesizes the three OGG Vorbis sounds into
   `mod/assets/sounds/` (`cultist_chant.ogg`, `kartal.ogg`, `gouranga.ogg`).
 - `tools/apply_mod.py` — rebuilds `build_game/` from pristine `extracted_game/`

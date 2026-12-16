@@ -151,7 +151,7 @@ func test_manifest() -> void:
 	check(parsed and events.has("cultist_chant") and events.has("kartal") and events.has("gouranga"), "sounds.json manifest registers new events")
 	check(float(RunStats.XP.get("gouranga", 0.0)) == 250.0 and ("gouranga" in RunStats.XP_KEYS), "RunStats knows Gouranga XP bonus (250) and popup key")
 	check(GourangaCultists.GOURANGA_XP == 250.0, "Gouranga bonus constant tuned to 250 XP")
-	check(GourangaCultists.SPAWN_MIN >= 26.0 and GourangaCultists.SPAWN_MAX >= 42.0 and GourangaCultists.FIRST_SPAWN >= 10.0, "Gouranga cultist spawn cadence toned down")
+	check(GourangaCultists.SPAWN_MIN == 50.0 and GourangaCultists.SPAWN_MAX == 180.0 and GourangaCultists.FIRST_SPAWN == 8.0 and GourangaCultists.MAX_ACTIVE == 2, "Gouranga cultist spawn cadence relaxed")
 
 
 func test_casualties_screen() -> void:

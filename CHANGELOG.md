@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- Relaxed the Gouranga cultist procession spawn interval to 50–180 s (first spawn
+  ~8 s, at most 2 active).
+- Added screenshot-based Thunderstore icon/cover artwork and the README banner.
+
 ## 1.0.0
 
 - Initial release.
